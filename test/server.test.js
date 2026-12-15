@@ -2,49 +2,29 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const { spawn } = require('node:child_process')
-const path = require('node:path')
 
 const { McpError } = require('@modelcontextprotocol/sdk/types.js')
 
+const { loadConfig } = require('../lib/config')
 const { UpstreamHttpError } = require('../lib/errors')
 const { createHandlers, createServer } = require('../lib/server')
 
-test('createServer wires the expected tools and resources without throwing', () => {
-  const fakeClient = {
-    getCategories: async () => ({ data: [] }),
-    getCategory: async () => ({ data: {} }),
-    getCreditBalance: async () => ({ credits: 1 }),
-    getTechnologies: async () => ({ data: [] }),
-    getTechnology: async () => ({ data: {} }),
-    lookupSite: async () => ({
-      credits: { remaining: 1, spent: 1 },
-      data: {},
-      request: {
-        denoise: true,
-        live: false,
-        max_age: 2,
-        recursive: false,
-        sets: [],
-        url: 'https://example.com/',
-      },
-    }),
-    lookupSubdomains: async () => ({
-      credits: { remaining: 1, spent: 1 },
-      data: {},
-      request: {
-        domain: 'example.com',
-        limit: 100,
-      },
-    }),
-  }
+test('loadConfig defaults to Public API v3 and allows keyless startup', () => {
+  const config = loadConfig({ env: {} })
 
+  assert.equal(config.apiBaseUrl, 'https://api.wappalyzer.com/v3/')
+  assert.equal(config.apiKey, null)
+  assert.equal(config.httpTimeoutMs, 30000)
+})
+
+test('createServer wires all v3 tools and resources without throwing', () => {
+  const fakeClient = {}
   const { server } = createServer(
     {
-      apiBaseUrl: 'https://api.wappalyzer.com/v2/',
-      apiKey: 'secret',
+      apiBaseUrl: 'https://api.wappalyzer.com/v3/',
+      apiKey: null,
       httpTimeoutMs: 30000,
-      metadataBaseUrl: 'https://api.wappalyzer.com/v2/',
+      metadataBaseUrl: 'https://api.wappalyzer.com/v3/',
     },
     { client: fakeClient }
   )
@@ -52,116 +32,78 @@ test('createServer wires the expected tools and resources without throwing', () 
   assert.ok(server)
 })
 
-test('tool handlers return structured validation errors for unsupported sets', async () => {
+test('lookup_sites accepts single url or targets array and validates sets', async () => {
+  let received = null
   const handlers = createHandlers({
-    lookupSite: async () => {
-      throw new Error('should not reach upstream')
+    lookupSites: async (input) => {
+      received = input
+      return { data: { items: [] }, meta: { costCredits: 0 }, status: 200 }
     },
   })
 
-  const result = await handlers.lookupSite({
+  const ok = await handlers.lookupSites({
+    sets: ['company', 'signals'],
+    url: 'https://store.example',
+  })
+
+  assert.equal(ok.isError, undefined)
+  assert.deepEqual(received.targets, ['https://store.example/'])
+  assert.deepEqual(received.sets, ['company', 'signals'])
+
+  const bad = await handlers.lookupSites({
     sets: ['bad-set'],
-    url: 'https://example.com',
+    targets: ['https://store.example'],
   })
 
-  assert.equal(result.isError, true)
-  assert.equal(result.structuredContent.error.type, 'InputValidationError')
-  assert.match(result.structuredContent.error.message, /unsupported value/)
+  assert.equal(bad.isError, true)
+  assert.equal(bad.structuredContent.error.type, 'InputValidationError')
+  assert.match(bad.structuredContent.error.message, /unsupported value/)
 })
 
-test('lookup_site rejects multiple URLs in a single request', async () => {
+test('get_order validates orderId and orderToken formats', async () => {
   const handlers = createHandlers({
-    lookupSite: async () => {
+    getOrder: async () => {
       throw new Error('should not reach upstream')
     },
   })
 
-  const result = await handlers.lookupSite({
-    url: 'https://example.com,https://example.org',
+  const bad = await handlers.getOrder({
+    orderId: 'bad_id',
+    orderToken: 'ordtok_12345678',
   })
 
-  assert.equal(result.isError, true)
-  assert.equal(result.structuredContent.error.type, 'InputValidationError')
-  assert.match(result.structuredContent.error.message, /exactly one value/)
+  assert.equal(bad.isError, true)
+  assert.equal(bad.structuredContent.error.type, 'InputValidationError')
 })
 
-test('lookup_subdomains enforces the documented limit bounds and multiples', async () => {
+test('catalog resources are returned as JSON content blocks and propagate upstream errors', async () => {
   const handlers = createHandlers({
-    lookupSubdomains: async () => {
-      throw new Error('should not reach upstream')
-    },
-  })
-
-  const result = await handlers.lookupSubdomains({
-    domain: 'example.com',
-    limit: 55,
-  })
-
-  assert.equal(result.isError, true)
-  assert.equal(result.structuredContent.error.type, 'InputValidationError')
-  assert.match(result.structuredContent.error.message, /multiple of 10/)
-})
-
-test('metadata resources are returned as JSON content blocks', async () => {
-  const handlers = createHandlers({
-    getCategories: async () => ({ data: [{ slug: 'ecommerce' }] }),
-  })
-
-  const result = await handlers.readCategories()
-
-  assert.deepEqual(result.contents, [
-    {
-      mimeType: 'application/json',
-      text: JSON.stringify([{ slug: 'ecommerce' }], null, 2),
-      uri: 'wappalyzer://categories',
-    },
-  ])
-})
-
-test('metadata resource errors are raised as MCP errors with upstream details', async () => {
-  const handlers = createHandlers({
-    getTechnology: async () => {
-      throw new UpstreamHttpError('Forbidden', {
-        body: { message: 'Forbidden' },
-        retryAfter: null,
-        status: 403,
+    listCategories: async () => ({
+      data: { items: [{ id: 6, name: 'Ecommerce', slug: 'ecommerce' }] },
+      meta: {},
+      status: 200,
+    }),
+    listTechnologies: async () => {
+      throw new UpstreamHttpError('Unavailable', {
+        body: { error: { code: 'service_unavailable', message: 'Unavailable' } },
+        code: 'service_unavailable',
+        status: 503,
       })
     },
   })
 
+  const cats = await handlers.readCategories()
+
+  assert.equal(cats.contents[0].uri, 'wappalyzer://categories')
+  assert.match(cats.contents[0].text, /ecommerce/)
+
   await assert.rejects(
-    () => handlers.readTechnology({ slug: 'shopify' }),
+    () => handlers.readTechnologies(),
     (error) => {
       assert.ok(error instanceof McpError)
-      assert.equal(error.data.status, 403)
-      assert.deepEqual(error.data.body, { message: 'Forbidden' })
+      assert.equal(error.data.status, 503)
+      assert.equal(error.data.code, 'service_unavailable')
       return true
     }
   )
-})
-
-test('startup fails fast when WAPPALYZER_API_KEY is missing', async () => {
-  const executable = path.join(__dirname, '..', 'index.js')
-
-  const result = await new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [executable], {
-      env: {
-        PATH: process.env.PATH,
-      },
-      stdio: ['ignore', 'pipe', 'pipe'],
-    })
-    let stderr = ''
-
-    child.stderr.on('data', (chunk) => {
-      stderr += chunk
-    })
-
-    child.on('error', reject)
-    child.on('close', (code) => {
-      resolve({ code, stderr })
-    })
-  })
-
-  assert.equal(result.code, 1)
-  assert.match(result.stderr, /WAPPALYZER_API_KEY is required/)
 })

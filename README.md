@@ -1,145 +1,84 @@
-# Wappalyzer MCP
+# Wappalyzer MCP (`wappalyzer-mcp`)
 
-`wappalyzer-mcp` is a local stdio MCP server that wraps the public Wappalyzer API.
+`wappalyzer-mcp` is a local `stdio` Model Context Protocol (MCP) server for the **Wappalyzer Public API v3** (`https://api.wappalyzer.com/v3/`).
+
+If you prefer a zero-install hosted MCP server with OAuth and workspace spending controls (for Claude, ChatGPT, Cursor, or Codex), connect directly to `https://workspace.wappalyzer.com/api/mcp` — see the [AI assistants guide](https://www.wappalyzer.com/docs/integrations/mcp).
 
 ## Requirements
 
-- Node.js 22.23.4+, 24.22.1+, or 26.12.1+ (supported release lines)
-- A Wappalyzer API key in `WAPPALYZER_API_KEY`
+- Node.js 22.23.4+, 24.22.1+, or 26.12.1+
+- Optional: a Wappalyzer API key in `WAPPALYZER_API_KEY` (pay-as-you-go credit packs on Free/Pro or a Business plan)
+
+### Keyless mode (no account required)
+
+You can run `wappalyzer-mcp` **without** `WAPPALYZER_API_KEY` to:
+
+- Browse the technology & category catalog (`list_technologies`, `list_categories`)
+- Price any operation (`quote_operation`)
+- Test sample websites (`store.example`, `blog.example`, `empty.example`, `live.example`)
+- Run free simple audience counts (`query_audience` with `mode: "count"`)
+- Buy one-off exports (10–250 rows) or bulk lookups ($5.00+ minimum) via a Stripe Checkout link (`create_export` / `lookup_sites` → `get_order`)
 
 ## Install
 
 ```bash
-cd /Users/elbert/Sites/wappalyzer/mcp
+git clone https://github.com/wappalyzer/mcp.git
+cd mcp
 npm install
 ```
 
 ## Run
 
 ```bash
+# With an API key (Bearer auth, works with credit packs or Business):
 WAPPALYZER_API_KEY=your_api_key npx wappalyzer-mcp
+
+# Without an API key (catalog, quotes, sandbox, free counts, guest Checkout):
+npx wappalyzer-mcp
 ```
 
 Environment variables:
 
-- `WAPPALYZER_API_KEY` required
-- `WAPPALYZER_API_BASE_URL` optional, defaults to `https://api.wappalyzer.com/v2/`
+- `WAPPALYZER_API_KEY` optional; sent as `Authorization: Bearer <key>` on authenticated calls (never sent on public catalog or quote calls)
+- `WAPPALYZER_API_BASE_URL` optional, defaults to `https://api.wappalyzer.com/v3/`
 - `WAPPALYZER_METADATA_BASE_URL` optional, defaults to `WAPPALYZER_API_BASE_URL`
 - `WAPPALYZER_HTTP_TIMEOUT_MS` optional, defaults to `30000`
 
-The server fails fast on startup if `WAPPALYZER_API_KEY` is missing.
-
 ## Tools
 
-### `lookup_site`
-
-Inputs:
-
-- `url` required
-- `live` optional, default `false`
-- `sets` optional, default `[]`
-- `denoise` optional, default `true`
-- `max_age` optional, default `2`
-
-Notes:
-
-- exactly one URL is accepted
-- `recursive=false` is always forced
-- unsupported async-only parameters are not exposed
-- `sets` is limited to `locale`, `email`, `phone`, `contact`, `social`, `meta`, `security`, `company`, `keywords`, `signals`, `createdAt`, `events`, and `all`
-
-Output:
-
-```json
-{
-  "request": {
-    "url": "https://www.wappalyzer.com/",
-    "live": false,
-    "sets": [
-      "company",
-      "contact"
-    ],
-    "denoise": true,
-    "max_age": 2,
-    "recursive": false
-  },
-  "data": {},
-  "credits": {
-    "spent": 1,
-    "remaining": 99999
-  }
-}
-```
-
-### `lookup_subdomains`
-
-Inputs:
-
-- `domain` required
-- `limit` optional, default `100`
-- `after` optional
-
-Notes:
-
-- exactly one domain is accepted
-- `limit` must be between `10` and `1000` and a multiple of `10`
-
-Output:
-
-```json
-{
-  "request": {
-    "domain": "example.com",
-    "limit": 100
-  },
-  "data": {},
-  "credits": {
-    "spent": 1,
-    "remaining": 99999
-  }
-}
-```
-
-### `get_credit_balance`
-
-Output:
-
-```json
-{
-  "credits": 99999
-}
-```
+| Tool | Endpoint | Notes |
+| --- | --- | --- |
+| `lookup_sites` | `POST /v3/lookups` | 1–50 URLs/hostnames (`stored` or `live`), full enrichment by default, optional `sets` & `compliance` |
+| `get_website_history` | `GET /v3/websites/{host}/history` | Dated technology changes (`12m` or `all`) |
+| `resolve_company` | `POST /v3/companies/resolve` | Best matching company domain + firmographics |
+| `search_companies` | `POST /v3/companies/search` | Up to 10 matching companies |
+| `list_subdomains` | `GET /v3/domains/{domain}/subdomains` | Cursor-paginated subdomains |
+| `verify_emails` | `POST /v3/verify` | Verify 1–50 email addresses |
+| `query_audience` | `POST /v3/audiences/query` | Free `count` or paid `rows` (10–250) |
+| `breakdown_audience` | `POST /v3/audiences/breakdown` | Group audience by country, industry, size, revenue, spend, or popularity |
+| `create_export` | `POST /v3/exports` | Async CSV/JSON export (`202` job with key, or `402` Checkout link without key) |
+| `get_job` | `GET /v3/jobs/{jobId}` | Poll async live lookup or export jobs |
+| `quote_operation` | `POST /v3/quotes` | Deterministic credit & USD pricing (free, keyless) |
+| `get_order` | `GET /v3/orders/{orderId}` | Poll guest Checkout order with `orderToken` |
+| `get_credit_balance` | `GET /v3/credits/balance` | Key spendable balance, rail, monthly cap, and expiry |
+| `list_technologies` | `GET /v3/technologies` | Search/browse technology catalog (free, keyless) |
+| `list_categories` | `GET /v3/categories` | List all categories (free, keyless) |
 
 ## Resources
 
 - `wappalyzer://technologies`
-- `wappalyzer://technologies/{slug}`
 - `wappalyzer://categories`
-- `wappalyzer://categories/{slug}`
-
-These resources are read-only and fetch public metadata from:
-
-- `GET /technologies/`
-- `GET /technologies/{slug}/`
-- `GET /categories/`
-- `GET /categories/{slug}/`
-
-Metadata resources do not send the API key and are cached in-process for 5 minutes.
 
 ## Client Config
 
-### Claude Desktop
-
-Add this to `claude_desktop_config.json`:
+### Claude Desktop / Cursor / Claude Code
 
 ```json
 {
   "mcpServers": {
     "wappalyzer": {
       "command": "node",
-      "args": [
-        "/Users/elbert/Sites/wappalyzer/mcp/index.js"
-      ],
+      "args": ["/path/to/mcp/index.js"],
       "env": {
         "WAPPALYZER_API_KEY": "your_api_key"
       }
@@ -148,40 +87,11 @@ Add this to `claude_desktop_config.json`:
 }
 ```
 
-### Cursor
-
-Add this to `.cursor/mcp.json`:
-
-```json
-{
-  "mcpServers": {
-    "wappalyzer": {
-      "command": "node",
-      "args": [
-        "/Users/elbert/Sites/wappalyzer/mcp/index.js"
-      ],
-      "env": {
-        "WAPPALYZER_API_KEY": "your_api_key"
-      }
-    }
-  }
-}
-```
-
-### ChatGPT
-
-Use a remote MCP deployment when you need ChatGPT MCP connector support.
+Omit `env` to run in keyless mode.
 
 ## Development
 
-Run automated tests:
-
 ```bash
 npm test
-```
-
-Run live smoke tests with the local secret file:
-
-```bash
 npm run test:live
 ```

@@ -1,8 +1,8 @@
 {
   "name": "wappalyzer-mcp",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
-  "description": "Local MCP server for the Wappalyzer API",
+  "description": "Local stdio MCP server for the Wappalyzer Public API v3",
   "type": "commonjs",
   "bin": {
     "wappalyzer-mcp": "./index.js"

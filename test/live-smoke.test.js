@@ -2,98 +2,97 @@
 
 const test = require('node:test')
 const assert = require('node:assert/strict')
-const fs = require('node:fs')
 
 const { loadConfig } = require('../lib/config')
 const { WappalyzerClient } = require('../lib/http-client')
 
-const SECRET_PATH = '/Users/elbert/.codex/secrets/wappalyzer-api.toml'
-
-function readSecretFile() {
-  if (!fs.existsSync(SECRET_PATH)) {
-    return null
-  }
-
-  const text = fs.readFileSync(SECRET_PATH, 'utf8')
-  const apiKeyMatch = text.match(/api_key\s*=\s*"([^"]+)"/)
-  const baseUrlMatch = text.match(/base_url\s*=\s*"([^"]+)"/)
-
-  if (!apiKeyMatch) {
-    throw new Error(`No api_key entry found in ${SECRET_PATH}`)
-  }
-
-  return {
-    WAPPALYZER_API_BASE_URL: baseUrlMatch
-      ? baseUrlMatch[1]
-      : 'https://api.wappalyzer.com/v2/',
-    WAPPALYZER_API_KEY: apiKeyMatch[1],
-  }
-}
-
-test('live smoke: credit balance, cached lookup, subdomains, and public metadata', async (t) => {
-  const secretEnv = readSecretFile()
-
-  if (!secretEnv) {
-    t.skip(`Missing ${SECRET_PATH}`)
-    return
-  }
-
-  const config = loadConfig({ env: secretEnv })
+test('live smoke (keyless v3): catalog, quote, sandbox lookup, audience count, 422 typo, and 402 Checkout + order poll', async () => {
+  const config = loadConfig({ env: {} })
   const client = new WappalyzerClient(config)
 
-  const balance = await client.getCreditBalance()
+  const techs = await client.listTechnologies({ limit: 3, query: 'shop' })
+  assert.equal(techs.status, 200)
+  assert.ok(Array.isArray(techs.data.items) && techs.data.items.length > 0)
+  assert.equal(typeof techs.data.items[0].hostsCount, 'number')
 
-  assert.equal(typeof balance.credits, 'number')
+  const cats = await client.listCategories()
+  assert.equal(cats.status, 200)
+  assert.ok(Array.isArray(cats.data.items) && cats.data.items.length > 0)
 
-  const lookup = await client.lookupSite({
-    denoise: true,
-    live: false,
-    maxAge: 2,
-    sets: [],
-    url: 'https://www.wappalyzer.com',
+  const quote = await client.quoteOperation({ count: 50, operation: 'export' })
+  assert.equal(quote.status, 200)
+  assert.equal(quote.data.usdCents, 1400)
+
+  const sandbox = await client.lookupSites({ targets: ['https://store.example'] })
+  assert.equal(sandbox.status, 200)
+  assert.equal(sandbox.data.items[0].status, 'ok')
+  assert.equal(sandbox.data.items[0].company.type, 'Private')
+
+  const count = await client.queryAudience({
+    filters: {
+      groups: [
+        {
+          mode: 'all',
+          rules: [
+            { field: 'technology', mode: 'any', values: ['shopify'] },
+            { field: 'country', mode: 'any', values: ['AU'] },
+          ],
+        },
+      ],
+    },
+    mode: 'count',
   })
+  assert.equal(count.status, 200)
+  assert.ok(count.data.total > 0)
 
-  assert.equal(lookup.request.recursive, false)
-  assert.equal(lookup.request.live, false)
-  assert.ok(lookup.data)
+  await assert.rejects(
+    () =>
+      client.queryAudience({
+        filters: {
+          groups: [{ mode: 'all', rules: [{ field: 'technology', mode: 'any', values: ['shopfy'] }] }],
+        },
+        mode: 'count',
+      }),
+    (error) => {
+      assert.equal(error.status, 422)
+      assert.equal(error.code, 'unknown_technology')
+      return true
+    }
+  )
 
-  const subdomains = await client.lookupSubdomains({
-    domain: 'wappalyzer.com',
-    limit: 100,
+  const exp = await client.createExport({
+    filters: {
+      groups: [{ mode: 'all', rules: [{ field: 'technology', mode: 'any', values: ['shopify'] }] }],
+    },
+    format: 'csv',
+    limit: 50,
   })
+  assert.equal(exp.status, 402)
+  assert.equal(exp.data.paymentRequired, true)
+  assert.equal(exp.data.amountUsdCents, 1400)
+  assert.ok(exp.data.checkoutUrl.startsWith('https://billing.wappalyzer.com/'))
+  assert.ok(exp.data.orderId.startsWith('ord_'))
 
-  assert.equal(subdomains.request.domain, 'wappalyzer.com')
-  assert.ok(subdomains.data)
-
-  const technology = await client.getTechnology('shopify')
-  const category = await client.getCategory('ecommerce')
-  const publicMetadataClient = new WappalyzerClient({
-    apiBaseUrl: config.apiBaseUrl,
-    apiKey: null,
-    httpTimeoutMs: config.httpTimeoutMs,
-    metadataBaseUrl: config.metadataBaseUrl,
+  const polled = await client.getOrder({
+    orderId: exp.data.orderId,
+    orderToken: exp.data.orderToken,
   })
-  const publicTechnology = await publicMetadataClient.getTechnology('shopify')
-  const publicCategory = await publicMetadataClient.getCategory('ecommerce')
-
-  assert.equal(technology.data.slug, 'shopify')
-  assert.equal(category.data.slug, 'ecommerce')
-  assert.equal(publicTechnology.data.slug, 'shopify')
-  assert.equal(publicCategory.data.slug, 'ecommerce')
+  assert.equal(polled.status, 200)
+  assert.equal(polled.data.status, 'awaiting_payment')
 })
 
-test('live smoke: invalid API key returns a 403 from credits balance', async () => {
+test('live smoke: invalid Bearer API key returns 401 from credits balance', async () => {
   const client = new WappalyzerClient({
-    apiBaseUrl: 'https://api.wappalyzer.com/v2/',
+    apiBaseUrl: 'https://api.wappalyzer.com/v3/',
     apiKey: 'invalid-key',
     httpTimeoutMs: 30000,
-    metadataBaseUrl: 'https://api.wappalyzer.com/v2/',
+    metadataBaseUrl: 'https://api.wappalyzer.com/v3/',
   })
 
   await assert.rejects(
     () => client.getCreditBalance(),
     (error) => {
-      assert.equal(error.status, 403)
+      assert.equal(error.status, 401)
       return true
     }
   )
