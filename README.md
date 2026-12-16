@@ -102,6 +102,18 @@ Add a remote MCP server with URL `https://workspace.wappalyzer.com/api/mcp`.
 - **ChatGPT Custom GPT / Actions:** Import the Public API v3 OpenAPI specification directly from `https://api.wappalyzer.com/v3/openapi.json` (Bearer auth with your Wappalyzer API key).
 - **Official MCP Registry:** Published as `io.github.wappalyzer/hosted`.
 
+## Plugin for Cursor, Grok Build and Antigravity
+
+This repository is also a plugin that connects these apps to the hosted server and adds a research skill. It runs no local code, reads no files and calls only `https://workspace.wappalyzer.com`. You sign in with a Wappalyzer account in the browser, so there is no API key to paste.
+
+| App | Manifest | Server configuration |
+| --- | --- | --- |
+| Cursor | `.cursor-plugin/plugin.json` | `mcp.json` |
+| Grok Build | `.grok-plugin/plugin.json` | `.mcp.json` |
+| Antigravity | `.antigravity-plugin/plugin.json` | `mcp_config.json` |
+
+To release a change, raise `version` in all three manifests.
+
 ## Development
 
 ```bash

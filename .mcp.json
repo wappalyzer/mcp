@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "wappalyzer": {
+      "type": "http",
+      "url": "https://workspace.wappalyzer.com/api/mcp",
+      "headers": {
+        "X-Wappalyzer-Require-OAuth": "1"
+      }
+    }
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "name": "wappalyzer",
+  "version": "1.0.0",
+  "description": "Find out what technologies a website uses, see what changed, and count or list companies by the technology on their website.",
+  "author": {
+    "name": "Wappalyzer",
+    "url": "https://www.wappalyzer.com"
+  },
+  "homepage": "https://www.wappalyzer.com/docs/integrations/mcp",
+  "repository": "https://github.com/wappalyzer/mcp",
+  "license": "MIT",
+  "keywords": [
+    "wappalyzer",
+    "technology-lookup",
+    "technographics",
+    "tech-stack",
+    "lead-lists"
+  ]
+}
