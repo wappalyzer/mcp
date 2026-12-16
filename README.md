@@ -1,15 +1,28 @@
-# Wappalyzer MCP (`wappalyzer-mcp`)
+# Wappalyzer MCP
 
-`wappalyzer-mcp` is a local `stdio` Model Context Protocol (MCP) server for the **Wappalyzer Public API v3** (`https://api.wappalyzer.com/v3/`).
+Ask your AI assistant what technologies a website uses, what changed on it, and which companies use a technology.
 
-If you prefer a zero-install hosted MCP server with OAuth and workspace spending controls (for Claude, ChatGPT, Cursor, or Codex), connect directly to `https://workspace.wappalyzer.com/api/mcp` — see the [AI assistants guide](https://www.wappalyzer.com/docs/integrations/mcp).
+## Connect
 
-## Requirements
+Most people need only the hosted server. There is nothing to run and no API key to paste.
+
+- **Cursor, Grok Build and Antigravity:** install this repository as a plugin, then sign in to Wappalyzer in your browser.
+- **Claude, ChatGPT, Codex and other assistants:** add `https://workspace.wappalyzer.com/api/mcp` as a remote MCP server. See the [setup guide](https://www.wappalyzer.com/docs/integrations/mcp).
+
+When you sign in, you choose a workspace, what the assistant may do and a monthly credit limit. Counts, saved lists and research are free on every plan. Looking up a website, finding its subdomains, verifying an email address and exporting a list spend API credits. Exports and bulk checks wait for your approval in Workspace.
+
+The plugin runs no local code, reads no files and calls only `https://workspace.wappalyzer.com`. See the [privacy policy](https://www.wappalyzer.com/privacy) and [terms](https://www.wappalyzer.com/terms).
+
+## Local server
+
+This repository also holds `wappalyzer-mcp`, a local `stdio` server for the Wappalyzer Public API v3 (`https://api.wappalyzer.com/v3/`). The plugin does not use it. Choose it only if you need a local process or want to use an API key.
+
+### Requirements
 
 - Node.js 22.23.4+, 24.22.1+, or 26.12.1+
 - Optional: a Wappalyzer API key in `WAPPALYZER_API_KEY` (pay-as-you-go credit packs on Free/Pro or a Business plan)
 
-### Keyless mode (no account required)
+#### Keyless mode (no account required)
 
 You can run `wappalyzer-mcp` **without** `WAPPALYZER_API_KEY` to:
 
@@ -19,13 +32,7 @@ You can run `wappalyzer-mcp` **without** `WAPPALYZER_API_KEY` to:
 - Run free simple audience counts (`query_audience` with `mode: "count"`)
 - Buy one-off exports (10–250 rows) or bulk lookups ($5.00+ minimum) via a Stripe Checkout link (`create_export` / `lookup_sites` → `get_order`)
 
-## Install
-
-### Hosted MCP (recommended — zero install)
-
-Connect directly to `https://workspace.wappalyzer.com/api/mcp` over Streamable HTTP (supports keyless audience counts, one-off card purchases via Stripe Checkout, or OAuth workspace access).
-
-### Local stdio MCP (`npx`)
+### Install
 
 ```bash
 # With an API key (Bearer auth, works with credit packs or Business):
@@ -50,7 +57,7 @@ Environment variables:
 - `WAPPALYZER_METADATA_BASE_URL` optional, defaults to `WAPPALYZER_API_BASE_URL`
 - `WAPPALYZER_HTTP_TIMEOUT_MS` optional, defaults to `30000`
 
-## Tools
+### Tools
 
 | Tool | Endpoint | Notes |
 | --- | --- | --- |
@@ -70,14 +77,14 @@ Environment variables:
 | `list_technologies` | `GET /v3/technologies` | Search/browse technology catalog (free, keyless) |
 | `list_categories` | `GET /v3/categories` | List all categories (free, keyless) |
 
-## Resources
+### Resources
 
 - `wappalyzer://technologies`
 - `wappalyzer://categories`
 
-## Client Config
+### Client Config
 
-### Claude Desktop / Cursor / Claude Code (local stdio)
+#### Claude Desktop / Cursor / Claude Code (local stdio)
 
 ```json
 {
@@ -95,16 +102,14 @@ Environment variables:
 
 Omit `env` to run in keyless mode.
 
-### Claude / ChatGPT / Cursor / Codex (hosted HTTP)
+#### Claude / ChatGPT / Cursor / Codex (hosted HTTP)
 
 Add a remote MCP server with URL `https://workspace.wappalyzer.com/api/mcp`.
 
 - **ChatGPT Custom GPT / Actions:** Import the Public API v3 OpenAPI specification directly from `https://api.wappalyzer.com/v3/openapi.json` (Bearer auth with your Wappalyzer API key).
 - **Official MCP Registry:** Published as `io.github.wappalyzer/hosted`.
 
-## Plugin for Cursor, Grok Build and Antigravity
-
-This repository is also a plugin that connects these apps to the hosted server and adds a research skill. It runs no local code, reads no files and calls only `https://workspace.wappalyzer.com`. You sign in with a Wappalyzer account in the browser, so there is no API key to paste.
+## Plugin files
 
 | App | Manifest | Server configuration |
 | --- | --- | --- |
