@@ -12,8 +12,8 @@ There is no API key to paste.
 
 ## What you can ask
 
-- What technologies does example.com use?
-- What changed on example.com in the last year?
+- What technologies does allbirds.com use?
+- What changed on allbirds.com in the last year?
 - How many websites in Australia use Shopify? Split them by company size.
 - Save that list and ask to export it.
 
