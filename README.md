@@ -21,20 +21,26 @@ You can run `wappalyzer-mcp` **without** `WAPPALYZER_API_KEY` to:
 
 ## Install
 
+### Hosted MCP (recommended — zero install)
+
+Connect directly to `https://workspace.wappalyzer.com/api/mcp` over Streamable HTTP (supports keyless audience counts, one-off card purchases via Stripe Checkout, or OAuth workspace access).
+
+### Local stdio MCP (`npx`)
+
+```bash
+# With an API key (Bearer auth, works with credit packs or Business):
+WAPPALYZER_API_KEY=your_api_key npx -y wappalyzer-mcp
+
+# Without an API key (catalog, quotes, sandbox, free counts, guest Checkout):
+npx -y wappalyzer-mcp
+```
+
+Or run from source:
+
 ```bash
 git clone https://github.com/wappalyzer/mcp.git
 cd mcp
 npm install
-```
-
-## Run
-
-```bash
-# With an API key (Bearer auth, works with credit packs or Business):
-WAPPALYZER_API_KEY=your_api_key npx wappalyzer-mcp
-
-# Without an API key (catalog, quotes, sandbox, free counts, guest Checkout):
-npx wappalyzer-mcp
 ```
 
 Environment variables:
@@ -71,14 +77,14 @@ Environment variables:
 
 ## Client Config
 
-### Claude Desktop / Cursor / Claude Code
+### Claude Desktop / Cursor / Claude Code (local stdio)
 
 ```json
 {
   "mcpServers": {
     "wappalyzer": {
-      "command": "node",
-      "args": ["/path/to/mcp/index.js"],
+      "command": "npx",
+      "args": ["-y", "wappalyzer-mcp"],
       "env": {
         "WAPPALYZER_API_KEY": "your_api_key"
       }
@@ -88,6 +94,13 @@ Environment variables:
 ```
 
 Omit `env` to run in keyless mode.
+
+### Claude / ChatGPT / Cursor / Codex (hosted HTTP)
+
+Add a remote MCP server with URL `https://workspace.wappalyzer.com/api/mcp`.
+
+- **ChatGPT Custom GPT / Actions:** Import the Public API v3 OpenAPI specification directly from `https://api.wappalyzer.com/v3/openapi.json` (Bearer auth with your Wappalyzer API key).
+- **Official MCP Registry:** Published as `io.github.wappalyzer/hosted`.
 
 ## Development
 

@@ -1,0 +1,15 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties:
+      wappalyzerApiKey:
+        type: string
+        title: Wappalyzer API Key (optional)
+        description: Optional Wappalyzer Public API v3 Bearer key. Leave blank to use keyless mode (catalog, quotes, sandbox, free audience counts, and one-off Stripe Checkout orders).
+  commandFunction: |-
+    (config) => ({
+      command: "node",
+      args: ["index.js"],
+      env: config.wappalyzerApiKey ? { WAPPALYZER_API_KEY: config.wappalyzerApiKey } : {}
+    })

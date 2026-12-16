@@ -1,12 +1,38 @@
 {
   "name": "wappalyzer-mcp",
   "version": "1.0.0",
-  "private": true,
   "description": "Local stdio MCP server for the Wappalyzer Public API v3",
+  "license": "MIT",
   "type": "commonjs",
   "bin": {
     "wappalyzer-mcp": "./index.js"
   },
+  "files": [
+    "index.js",
+    "lib/",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/wappalyzer/mcp.git"
+  },
+  "homepage": "https://www.wappalyzer.com/docs/integrations/mcp",
+  "bugs": {
+    "url": "https://github.com/wappalyzer/mcp/issues"
+  },
+  "keywords": [
+    "wappalyzer",
+    "mcp",
+    "model-context-protocol",
+    "technographics",
+    "technology-detection",
+    "lead-generation",
+    "ai-agent"
+  ],
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1"
   },
