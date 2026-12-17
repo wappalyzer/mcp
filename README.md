@@ -1,6 +1,6 @@
 # Wappalyzer MCP
 
-Ask your AI assistant what technologies a website uses, what changed on it, and which companies use a technology.
+Ask your AI assistant what technologies a website uses, what changed on it, and which companies use a technology. Browse the [Wappalyzer tools on Glama](https://glama.ai/mcp/servers/wappalyzer/mcp).
 
 ## Connect
 
